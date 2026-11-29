@@ -1,11 +1,16 @@
 package eu.sheepearrr
 
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.datetime.CurrentDateTime
 import org.jetbrains.exposed.v1.datetime.datetime
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
 
 enum class BookVisibility {
@@ -35,5 +40,34 @@ object BookDataService {
             .singleOrNull()
     }
 
+    suspend fun deleteBook(id: Uuid) = withTransaction {
+        // TODO: Handle the deletion of metadata and pages
+        BookDataTable.deleteWhere { BookDataTable.id eq id }
+    }
 
+    suspend fun modifyVisibility(id: Uuid, visibility: BookVisibility) = withTransaction {
+        BookDataTable
+            .selectAll()
+            .where { BookDataTable.id eq id }
+            .singleOrNull()?.set(BookDataTable.visibility, visibility)
+    }
+
+    suspend fun modifyTitle(id: Uuid, title: String): Boolean = withTransaction {
+        BookDataTable.selectAll().where { BookDataTable.id eq id }.singleOrNull()?.let {
+            val now = Clock.System.now()
+            if (it[BookDataTable.titleLastModified]?.second?.toLong().isSmallerNull(now.epochSeconds + 3.days.inWholeSeconds))
+                return@withTransaction false
+            it[BookDataTable.title] = title
+            it[BookDataTable.titleLastModified] = now.toLocalDateTime(TimeZone.currentSystemDefault())
+            return@withTransaction true
+        }
+        return@withTransaction false
+    }
+
+    suspend fun modifySummary(id: Uuid, summary: String?) = withTransaction {
+        BookDataTable.selectAll().where { BookDataTable.id eq id }.singleOrNull()?.set(BookDataTable.summary, summary)
+    }
 }
+
+fun <T> Comparable<T>?.isBiggerNull(other: T?): Boolean = this != null && other != null && this < other
+fun <T> Comparable<T>?.isSmallerNull(other: T?) = this != null && other != null && this > other
