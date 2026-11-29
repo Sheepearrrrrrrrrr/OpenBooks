@@ -37,14 +37,17 @@ object TokenRepository {
             it[TokenTable.token] = token
             it[TokenTable.deviceName] = deviceName
         }
+        token
     }
+
+    suspend fun createToken(userId: Uuid, deviceName: String?) = createToken(userId, generateToken(), deviceName)
 
     suspend fun findUser(token: String): Uuid? = withTransaction {
         TokenTable
             .selectAll()
             .where { TokenTable.token eq token }
             .singleOrNull()
-            ?.get(TokenTable.userId)?.value
+            ?.get(TokenTable.userId)
     }
 
     suspend fun revokeToken(token: String) = withTransaction {

@@ -2,8 +2,10 @@ package eu.sheepearrr
 
 import io.ktor.server.application.Application
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -20,9 +22,10 @@ import kotlin.io.path.writeText
 import kotlin.uuid.Uuid
 
 @Serializable
-data class BookMetadata(val id: Uuid, val parts: Int, val images: Int)
+data class BookMetadata(val id: Uuid, val parts: List<String>, val images: Int)
 
 object BookContentRepository {
+    const val MAX_DENOTE_NAME_LENGTH = 20
     val bookDirectory: Path = Paths.get(".").toAbsolutePath().resolve("books")
 
     suspend fun Application.ensureBookContentRepository() {
@@ -42,11 +45,11 @@ object BookContentRepository {
     suspend fun writeBookMetadata(metadata: BookMetadata) =
         bookDirectory.resolve("${metadata.id}_data.json").writeText(Json.encodeToString(BookMetadata.serializer(), metadata))
 
-    suspend fun savePage(id: Uuid, page: Int, content: String): Boolean {
+    suspend fun savePage(id: Uuid, page: Int, denoteName: String, content: String): Boolean {
         val metadata = parseBookMetadata(id) ?: return false
-        if (metadata.parts + 1 < page)
+        if (metadata.parts.size < page || denoteName.length > MAX_DENOTE_NAME_LENGTH)
             return false
-        writeBookMetadata(BookMetadata(id, if (metadata.parts < page) page else metadata.parts, metadata.images))
+        writeBookMetadata(BookMetadata(id, metadata.parts.toMutableList().apply { this[page] = denoteName }, metadata.images))
         val pageFile = bookDirectory.resolve("${metadata.id}_${page}.json")
         if (!pageFile.exists())
             pageFile.createFile()
@@ -55,14 +58,23 @@ object BookContentRepository {
     }
 
     suspend fun readPage(id: Uuid, page: Int): String? {
-        val pageFile = bookDirectory.resolve("${id}_${page}.json")
+        val pageFile = bookDirectory.resolve("${id}_page_${page}.json")
         if (!pageFile.exists())
             return null
         return pageFile.readText()
     }
 
+    suspend fun deleteBook(id: Uuid) {
+        bookDirectory.toFile().listFiles { file, name -> name.startsWith(id.toString()) }?.forEach { file -> file.delete() }
+    }
+
     suspend fun isPageValid(strContent: String): Boolean {
-        val content = Json.parseToJsonElement(strContent)
+        val content: JsonElement
+        try {
+            content = Json.parseToJsonElement(strContent)
+        } catch (e: SerializationException) {
+            return false
+        }
         if (content !is JsonObject || !content.containsKey("title") || content["title"] !is JsonArray || !content.containsKey("content") || content["content"] !is JsonArray)
             return false
         for (line in content["title"]!!.jsonArray)

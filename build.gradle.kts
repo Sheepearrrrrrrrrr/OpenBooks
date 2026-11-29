@@ -30,6 +30,7 @@ dependencies {
     implementation(libs.exposed.jdbc)
     implementation(libs.logback.classic)
     implementation(libs.bouncy.castle)
+    implementation(libs.postgresql)
 
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
