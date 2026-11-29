@@ -19,15 +19,21 @@ enum class BookVisibility {
     UNDER_REVIEW
 }
 
-data class BookData(val id: Uuid, val visibility: BookVisibility, val title: String, val titleLastModified: LocalDateTime?, val summary: String?, val author: Uuid, val metadata: String, val createdAt: LocalDateTime)
+enum class BookType {
+    NOVEL,
+    MANGA,
+    WEBNOVEL
+}
+
+data class BookData(val id: Uuid, val visibility: BookVisibility, val type: BookType, val title: String, val titleLastModified: LocalDateTime?, val summary: String?, val author: Uuid, val createdAt: LocalDateTime)
 
 object BookDataTable : UuidTable("book_data") {
     val visibility = enumeration<BookVisibility>("visibility")
+    val type = enumeration<BookType>("type")
     val title = varchar("title", 64)
     val titleLastModified = datetime("title_last_modified").nullable()
     val summary = varchar("summary", 256).nullable()
     val author = uuid("author")
-    val metadata = text("metadata").uniqueIndex()
     val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
 }
 
@@ -36,7 +42,7 @@ object BookDataService {
         BookDataTable
             .selectAll()
             .where { BookDataTable.id eq id }
-            .map { BookData(it[BookDataTable.id].value, it[BookDataTable.visibility], it[BookDataTable.title], it[BookDataTable.titleLastModified], it[BookDataTable.summary], it[BookDataTable.author], it[BookDataTable.metadata], it[BookDataTable.createdAt]) }
+            .map { BookData(it[BookDataTable.id].value, it[BookDataTable.visibility], it[BookDataTable.type], it[BookDataTable.title], it[BookDataTable.titleLastModified], it[BookDataTable.summary], it[BookDataTable.author], it[BookDataTable.createdAt]) }
             .singleOrNull()
     }
 
