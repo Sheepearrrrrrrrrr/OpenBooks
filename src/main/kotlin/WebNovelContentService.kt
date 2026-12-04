@@ -22,13 +22,13 @@ import kotlin.io.path.writeText
 import kotlin.uuid.Uuid
 
 @Serializable
-data class BookMetadata(val id: Uuid, val parts: List<String>, val images: Int)
+data class WebNovelMetadata(val id: Uuid, val parts: List<String>, val images: Int)
 
-object BookContentRepository {
+object WebNovelContentRepository {
     const val MAX_DENOTE_NAME_LENGTH = 20
-    val bookDirectory: Path = Paths.get(".").toAbsolutePath().resolve("books")
+    val bookDirectory: Path = Paths.get(".").toAbsolutePath().resolve("webnovels")
 
-    suspend fun Application.ensureBookContentRepository() {
+    suspend fun Application.ensureWebNovelContentRepository() {
         if (!bookDirectory.isDirectory())
             bookDirectory.createDirectory()
     }
@@ -40,16 +40,16 @@ object BookContentRepository {
         return metadataFile.readText()
     }
 
-    suspend fun parseBookMetadata(id: Uuid): BookMetadata? = readBookMetadata(id)?.let { Json.decodeFromString(BookMetadata.serializer(), it) }
+    suspend fun parseBookMetadata(id: Uuid): WebNovelMetadata? = readBookMetadata(id)?.let { Json.decodeFromString(WebNovelMetadata.serializer(), it) }
 
-    suspend fun writeBookMetadata(metadata: BookMetadata) =
-        bookDirectory.resolve("${metadata.id}_data.json").writeText(Json.encodeToString(BookMetadata.serializer(), metadata))
+    suspend fun writeBookMetadata(metadata: WebNovelMetadata) =
+        bookDirectory.resolve("${metadata.id}_data.json").writeText(Json.encodeToString(WebNovelMetadata.serializer(), metadata))
 
     suspend fun savePage(id: Uuid, page: Int, denoteName: String, content: String): Boolean {
         val metadata = parseBookMetadata(id) ?: return false
         if (metadata.parts.size < page || denoteName.length > MAX_DENOTE_NAME_LENGTH)
             return false
-        writeBookMetadata(BookMetadata(id, metadata.parts.toMutableList().apply { this[page] = denoteName }, metadata.images))
+        writeBookMetadata(WebNovelMetadata(id, metadata.parts.toMutableList().apply { this[page] = denoteName }, metadata.images))
         val pageFile = bookDirectory.resolve("${metadata.id}_${page}.json")
         if (!pageFile.exists())
             pageFile.createFile()
